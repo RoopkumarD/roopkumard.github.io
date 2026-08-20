@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>roopkumar das - Titanic predictions with RandomForestClassifier</title>
+    <script>
+        try{document.documentElement.dataset.theme=localStorage.getItem("theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light")}catch(e){}
+    </script>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="topbar">
+        <div class="inner">
+            <nav class="nav-links">
+                <a href="/">home</a>
+                <a href="/posts/">blogs</a>
+                <a href="/works/">works</a>
+                <a href="/rss.xml">rss</a>
+            </nav>
+            <button id="theme-toggle" class="theme-toggle" aria-label="Toggle theme">
+                <svg class="sun-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960" fill="currentColor"><path d="M480-280q-83 0-141.5-58.5T280-480q0-83 58.5-141.5T480-680q83 0 141.5 58.5T680-480q0 83-58.5 141.5T480-280ZM200-440H40v-80h160v80Zm720 0H760v-80h160v80ZM440-760v-160h80v160h-80Zm0 720v-160h80v160h-80ZM256-650l-101-97 57-59 96 100-52 56Zm492 496-97-101 53-55 101 97-57 59Zm-98-550 97-101 59 57-100 96-56-52ZM154-212l101-97 55 53-97 101-59-57Z"/></svg>
+                <svg class="moon-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960" fill="currentColor"><path d="M480-120q-150 0-255-105T120-480q0-150 105-255t255-105q14 0 27.5 1t26.5 3q-41 29-65.5 75.5T444-660q0 90 63 153t153 63q55 0 101-24.5t75-65.5q2 13 3 26.5t1 27.5q0 150-105 255T480-120Z"/></svg>
+            </button>
+        </div>
+    </div>
+    <main class="content">
+        
+<article class="post-content">
+    <h1>Titanic predictions with RandomForestClassifier</h1>
+    <div class="post-header-meta">
+        <span class="meta">April 30, 2024</span>
+        <span class="meta separator">&middot;</span>
+        <button id="share-btn" class="share-btn" aria-label="Share link">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960" fill="currentColor"><path d="M720-80q-50 0-85-35t-35-85q0-7 1-14.5t3-13.5L322-392q-17 15-38 23.5t-44 8.5q-50 0-85-35t-35-85q0-50 35-85t85-35q23 0 44 8.5t38 23.5l282-164q-2-6-3-13.5t-1-14.5q0-50 35-85t85-35q50 0 85 35t35 85q0 50-35 85t-85 35q-23 0-44-8.5T638-672L356-508q2 6 3 13.5t1 14.5q0 7-1 14.5t-3 13.5l282 164q17-15 38-23.5t44-8.5q50 0 85 35t35 85q0 50-35 85t-85 35Zm0-640q17 0 28.5-11.5T760-760q0-17-11.5-28.5T720-800q-17 0-28.5 11.5T680-760q0 17 11.5 28.5T720-720ZM240-440q17 0 28.5-11.5T280-480q0-17-11.5-28.5T240-520q-17 0-28.5 11.5T200-480q0 17 11.5 28.5T240-440Zm480 280q17 0 28.5-11.5T760-200q0-17-11.5-28.5T720-240q-17 0-28.5 11.5T680-200q0 17 11.5 28.5T720-160Z"/></svg>
+            share
+        </button>
+        <span id="share-text" class="share-text meta">copied!</span>
+    </div>
+    
+    
+
+    <div class="content-body">
+        <div class="nb-code"><div class="codehilite code-block-wrapper"><div class="code-header"><span class="code-lang">python</span><button class="icon-btn copy-btn" title="Copy code" aria-label="Copy code"><svg xmlns="http://www.w3.org/2000/svg" height="16" viewBox="0 -960 960 960" width="16" fill="currentColor"><path d="M360-240q-33 0-56.5-23.5T280-320v-480q0-33 23.5-56.5T360-880h360q33 0 56.5 23.5T800-800v480q0 33-23.5 56.5T720-240H360Zm0-80h360v-480H360v480ZM200-80q-33 0-56.5-23.5T120-160v-560h80v560h440v80H200Zm160-240v-480 480Z"/></svg></button></div><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span> <span class="c1"># linear algebra</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span> <span class="c1"># data processing, CSV file I/O (e.g. pd.read_csv)</span>
+
+<span class="c1"># classifier model for titanic and regressor for impute missing values of age</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.ensemble</span><span class="w"> </span><span class="kn">import</span> <span class="n">RandomForestClassifier</span><span class="p">,</span> <span class="n">RandomForestRegressor</span>
+
+<span class="c1"># library for target encoding</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">category_encoders</span><span class="w"> </span><span class="kn">import</span> <span class="n">TargetEncoder</span>
+
+<span class="c1"># GridSearchCV to find optimal parameters for our model</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.model_selection</span><span class="w"> </span><span class="kn">import</span> <span class="n">GridSearchCV</span>
+</code></pre></div></div>
+<div class="nb-code"><div class="codehilite code-block-wrapper"><div class="code-header"><span class="code-lang">python</span><button class="icon-btn copy-btn" title="Copy code" aria-label="Copy code"><svg xmlns="http://www.w3.org/2000/svg" height="16" viewBox="0 -960 960 960" width="16" fill="currentColor"><path d="M360-240q-33 0-56.5-23.5T280-320v-480q0-33 23.5-56.5T360-880h360q33 0 56.5 23.5T800-800v480q0 33-23.5 56.5T720-240H360Zm0-80h360v-480H360v480ZM200-80q-33 0-56.5-23.5T120-160v-560h80v560h440v80H200Zm160-240v-480 480Z"/></svg></button></div><pre><span></span><code><span class="n">train_data</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="s2">&quot;/kaggle/input/titanic/train.csv&quot;</span><span class="p">)</span>
+<span class="n">test_data</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="s2">&quot;/kaggle/input/titanic/test.csv&quot;</span><span class="p">)</span>
+</code></pre></div></div>
+<div class="nb-markdown"><h1>Filling Missing Values</h1>
+<p>Filling the missing values for those features which we are going to use for training the model</p>
+<p>Upon Inspection with <code>DataFrame.info()</code> for both train and test:<br />
+we have to impute missing values for Age, Cabin, Embarked and Fare</p>
+<h2>Pattern between two variable</h2>
+<p>Before anything let's look at how i am finding variables having pattern with target variable. I am using
+those features/variables to impute as well as to make above model.</p>
+<ol>
+<li>
+<p>Between two categorical variable: Using mutual info especially <code>normalized_mutual_info</code> from sklearn, where
+   I see if there is significant value returned by mutual info. If yes, then i am using that variable.</p>
+</li>
+<li>
+<p>Between categorical variable and numerical variable: If categorical variable has two level (meaning it can take
+   two value, ex: True and False only) then i use point biserial coefficient. But if categorical variable has many
+   levels then i am using anova f value <code>f_classif</code> from sklearn to determine whether to use or not.</p>
+</li>
+<li>
+<p>Between two numerical variable: Well i don't have a measure for this, yes i can use corr but again in this dataset
+   there are only two numerical variable Age and Fare and i checked if there any pattern exists by plotting the scatter
+   plot between them.</p>
+</li>
+</ol>
+<h2>Impute Missing Values</h2>
+<h3>Embarked</h3>
+<p>I filled the missing values of embarked with mode of the embarked data because i didn't find any pattern between embarked
+and any other variable.</p>
+<h3>Fare</h3>
+<p>For filling missing values of Fare, i tried to do something similar to nearest neighbour where i try to find those rows whose
+selected features are similar to missing fare row selected features. To select the feature for this, i have gone through each other
+feature and compare the measure from above methods and also cross referenced it with scatter plot of it with fare.</p>
+<p>Thus, these are the features which highly corresponds to Fare: <code>"Pclass", "SibSp", "Parch", "Embarked", "Ticket_Binned"</code><br />
+For <code>Ticket_Binned</code>, what i did is first extracted the number from ticket. Then binned them on basis of if there is change in number of digits or change in first digit of number.</p>
+<p>Thus lastly, i filled the missing value of fare like this:</p>
+<p>Missing Value Features:</p>
+<div class="codehilite code-block-wrapper"><div class="code-header"><button class="icon-btn copy-btn" title="Copy code" aria-label="Copy code"><svg xmlns="http://www.w3.org/2000/svg" height="16" viewBox="0 -960 960 960" width="16" fill="currentColor"><path d="M360-240q-33 0-56.5-23.5T280-320v-480q0-33 23.5-56.5T360-880h360q33 0 56.5 23.5T800-800v480q0 33-23.5 56.5T720-240H360Zm0-80h360v-480H360v480ZM200-80q-33 0-56.5-23.5T120-160v-560h80v560h440v80H200Zm160-240v-480 480Z"/></svg></button></div><pre><span></span><code>PassengerId                    1044
+Pclass                            3
+Name             Storey, Mr. Thomas
+Sex                            male
+Age                            60.5
+SibSp                             0
+Parch                             0
+Ticket                         3701
+Fare                            NaN
+Cabin                           NaN
+Embarked                          S
+isFemale                          0
+Ticket_Num                     3701
+Ticket_Binned                  3085
+</code></pre></div>
+
+<p>Nearest Neighbour Mean:</p>
+<div class="codehilite code-block-wrapper"><div class="code-header"><button class="icon-btn copy-btn" title="Copy code" aria-label="Copy code"><svg xmlns="http://www.w3.org/2000/svg" height="16" viewBox="0 -960 960 960" width="16" fill="currentColor"><path d="M360-240q-33 0-56.5-23.5T280-320v-480q0-33 23.5-56.5T360-880h360q33 0 56.5 23.5T800-800v480q0 33-23.5 56.5T720-240H360Zm0-80h360v-480H360v480ZM200-80q-33 0-56.5-23.5T120-160v-560h80v560h440v80H200Zm160-240v-480 480Z"/></svg></button></div><pre><span></span><code><span class="n">res</span> <span class="o">=</span> <span class="n">test_dataset</span><span class="p">[</span>
+    <span class="p">(</span><span class="n">test_dataset</span><span class="p">[</span><span class="s2">&quot;Pclass&quot;</span><span class="p">]</span> <span class="o">==</span> <span class="mi">3</span><span class="p">)</span>
+    <span class="o">&amp;</span> <span class="p">(</span><span class="n">test_dataset</span><span class="p">[</span><span class="s2">&quot;SibSp&quot;</span><span class="p">]</span> <span class="o">==</span> <span class="mi">0</span><span class="p">)</span>
+    <span class="o">&amp;</span> <span class="p">(</span><span class="n">test_dataset</span><span class="p">[</span><span class="s2">&quot;Parch&quot;</span><span class="p">]</span> <span class="o">==</span> <span class="mi">0</span><span class="p">)</span>
+    <span class="o">&amp;</span> <span class="p">(</span><span class="n">test_dataset</span><span class="p">[</span><span class="s2">&quot;Embarked&quot;</span><span class="p">]</span> <span class="o">==</span> <span class="s2">&quot;S&quot;</span><span class="p">)</span>
+    <span class="o">&amp;</span> <span class="p">(</span><span class="n">test_dataset</span><span class="p">[</span><span class="s2">&quot;Ticket_Num&quot;</span><span class="p">]</span> <span class="o">&lt;</span> <span class="mi">4000</span><span class="p">)</span>
+    <span class="o">&amp;</span> <span class="p">(</span><span class="n">test_dataset</span><span class="p">[</span><span class="s2">&quot;Ticket_Num&quot;</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mi">3000</span><span class="p">)</span>
+<span class="p">]</span>
+
+<span class="n">res_non_nan</span> <span class="o">=</span> <span class="n">res</span><span class="p">[</span><span class="o">~</span><span class="n">res</span><span class="p">[</span><span class="s2">&quot;Fare&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">isna</span><span class="p">()][</span><span class="s2">&quot;Fare&quot;</span><span class="p">]</span>
+<span class="n">test_dataset</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="mi">152</span><span class="p">,</span> <span class="s2">&quot;Fare&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">res_non_nan</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span>
+</code></pre></div>
+
+<p>The result is same as that given by sklearn Mutilple Imputation.</p>
+<p>Rather than above thing, i am using a succint version which does the above thing in one line:</p>
+<div class="codehilite code-block-wrapper"><div class="code-header"><span class="code-lang">python</span><button class="icon-btn copy-btn" title="Copy code" aria-label="Copy code"><svg xmlns="http://www.w3.org/2000/svg" height="16" viewBox="0 -960 960 960" width="16" fill="currentColor"><path d="M360-240q-33 0-56.5-23.5T280-320v-480q0-33 23.5-56.5T360-880h360q33 0 56.5 23.5T800-800v480q0 33-23.5 56.5T720-240H360Zm0-80h360v-480H360v480ZM200-80q-33 0-56.5-23.5T120-160v-560h80v560h440v80H200Zm160-240v-480 480Z"/></svg></button></div><pre><span></span><code><span class="n">fare_list</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;Pclass&quot;</span><span class="p">,</span> <span class="s2">&quot;SibSp&quot;</span><span class="p">,</span> <span class="s2">&quot;Parch&quot;</span><span class="p">,</span> <span class="s2">&quot;Embarked&quot;</span><span class="p">,</span> <span class="s2">&quot;Ticket_Binned&quot;</span><span class="p">]</span>
+<span class="n">test_dataset</span><span class="p">[</span><span class="s2">&quot;Fare&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">test_dataset</span><span class="p">[</span><span class="s2">&quot;Fare&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">fillna</span><span class="p">(</span><span class="n">test_dataset</span><span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="n">fare_list</span><span class="p">)[</span><span class="s2">&quot;Fare&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="s2">&quot;mean&quot;</span><span class="p">))</span>
+</code></pre></div>
+
+<h3>Age</h3>
+<p>Same as above Fare, i first found out those features like above and then tried to do nearest neighbour mean thing but found out that there are few missing entries who doesn't have similar features other entries. Thus, at the end i still had Nan at those places. Thus at the end, i had to use <code>RandomForestRegressor</code> with those selected features to fill those missing values.</p>
+<p>There is also another thing i want to mention is that, i had a thought that those missing values may represent something. Like in same row, names and other details were filled but Age was missing which isn't normal. So i first created a feature which is either 1 when Age data is not missing and 0 where Age data is missing, then with it calculated the <code>normalized_mutual_info</code> with survived. It gave value very very close to zero. Thus resolving the thought that there is no meaning in having those Age value missing.</p>
+<h3>Cabin</h3>
+<p>I am not filling missing values for this, because at first i tried to relate it with ticket number but didn't got any. The Cabin feature had values such as "A25 B35", which made it difficult for me to represent the cabin in some other way. As for i needed to show both deck A and B, but couldn't wrap around how. Lastly, there are alot of missing values thus gave up for this feature.</p>
+<p>Also as above, i tried to find any significance in having missing cabin value and got mi score of 0.068. The score indicated a very weak relation with survived. Even though score is higher than Embarked feature, but embarked combined with age gave alot of information. Will explain it later.</p></div>
+<div class="nb-code"><div class="codehilite code-block-wrapper"><div class="code-header"><span class="code-lang">python</span><button class="icon-btn copy-btn" title="Copy code" aria-label="Copy code"><svg xmlns="http://www.w3.org/2000/svg" height="16" viewBox="0 -960 960 960" width="16" fill="currentColor"><path d="M360-240q-33 0-56.5-23.5T280-320v-480q0-33 23.5-56.5T360-880h360q33 0 56.5 23.5T800-800v480q0 33-23.5 56.5T720-240H360Zm0-80h360v-480H360v480ZM200-80q-33 0-56.5-23.5T120-160v-560h80v560h440v80H200Zm160-240v-480 480Z"/></svg></button></div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">ticket_stuff</span><span class="p">(</span><span class="n">dataset</span><span class="p">):</span>
+    <span class="n">dataset</span><span class="p">[</span><span class="s2">&quot;Ticket_Num&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">dataset</span><span class="p">[</span><span class="s2">&quot;Ticket&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">apply</span><span class="p">(</span><span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="mi">0</span> <span class="k">if</span> <span class="n">x</span> <span class="o">==</span> <span class="s2">&quot;LINE&quot;</span> <span class="k">else</span> <span class="nb">int</span><span class="p">(</span><span class="n">x</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">&quot; &quot;</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">]))</span>
+
+    <span class="c1"># bining the tickets value</span>
+    <span class="n">bins</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">first_digit</span><span class="p">,</span> <span class="n">num_digit</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span>
+    <span class="n">numbers_ticket</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">pd</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">dataset</span><span class="p">[</span><span class="s2">&quot;Ticket_Num&quot;</span><span class="p">]))</span>
+
+    <span class="k">for</span> <span class="n">num</span> <span class="ow">in</span> <span class="n">numbers_ticket</span><span class="p">:</span>
+        <span class="n">num_str</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">num</span><span class="p">)</span>
+        <span class="k">if</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">num_str</span><span class="p">)</span> <span class="o">!=</span> <span class="n">num_digit</span><span class="p">)</span> <span class="ow">or</span> <span class="p">(</span><span class="n">num_str</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">!=</span> <span class="n">first_digit</span><span class="p">):</span>
+            <span class="n">bins</span><span class="o">.</span><span class="n">append</span><span class="p">([])</span>
+            <span class="n">first_digit</span> <span class="o">=</span> <span class="n">num_str</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+            <span class="n">num_digit</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">num_str</span><span class="p">)</span>
+        <span class="n">bins</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">num</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">cate_bins</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">bins</span><span class="p">):</span>
+        <span class="n">res</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="k">for</span> <span class="nb">bin</span> <span class="ow">in</span> <span class="n">bins</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">x</span> <span class="ow">in</span> <span class="nb">bin</span><span class="p">:</span>
+                <span class="n">res</span> <span class="o">=</span> <span class="nb">bin</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+                <span class="k">break</span>
+        <span class="k">return</span> <span class="n">res</span>
+
+    <span class="n">dataset</span><span class="p">[</span><span class="s2">&quot;Ticket_Binned&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">dataset</span><span class="p">[</span><span class="s2">&quot;Ticket_Num&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">apply</span><span class="p">(</span><span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="n">cate_bins</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">bins</span><span class="p">))</span>
+    <span class="k">return</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">fill_missing_values</span><span class="p">(</span><span class="n">dataset</span><span class="p">):</span>
+    <span class="c1"># Imputing Embarked</span>
+    <span class="n">dataset</span><span class="p">[</span><span class="s2">&quot;Embarked&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">dataset</span><span class="p">[</span><span class="s2">&quot;Embarked&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">fillna</span><span class="p">(</span><span class="n">dataset</span><span class="p">[</span><span class="s2">&quot;Embarked&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">mode</span><span class="p">()</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+
+    <span class="n">ticket_stuff</span><span class="p">(</span><span class="n">dataset</span><span class="p">)</span>
+
+    <span class="c1"># Imputing Fare</span>
+    <span class="n">fare_list</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;Pclass&quot;</span><span class="p">,</span> <span class="s2">&quot;SibSp&quot;</span><span class="p">,</span> <span class="s2">&quot;Parch&quot;</span><span class="p">,</span> <span class="s2">&quot;Embarked&quot;</span><span class="p">,</span> <span class="s2">&quot;Ticket_Binned&quot;</span><span class="p">]</span>
+    <span class="n">dataset</span><span class="p">[</span><span class="s2">&quot;Fare&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">dataset</span><span class="p">[</span><span class="s2">&quot;Fare&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">fillna</span><span class="p">(</span><span class="n">dataset</span><span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="n">fare_list</span><span class="p">)[</span><span class="s2">&quot;Fare&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="s2">&quot;mean&quot;</span><span class="p">))</span>
+
+    <span class="c1"># Imputing Age</span>
+    <span class="n">age_feature_list</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;Pclass&quot;</span><span class="p">,</span> <span class="s2">&quot;SibSp&quot;</span><span class="p">,</span> <span class="s2">&quot;Parch&quot;</span><span class="p">,</span> <span class="s2">&quot;Ticket_Num&quot;</span><span class="p">,</span> <span class="s2">&quot;Fare&quot;</span><span class="p">]</span>
+    <span class="n">non_nan</span> <span class="o">=</span> <span class="n">dataset</span><span class="p">[</span><span class="o">~</span><span class="n">dataset</span><span class="p">[</span><span class="s2">&quot;Age&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">isna</span><span class="p">()]</span>
+    <span class="n">X_train</span> <span class="o">=</span> <span class="n">non_nan</span><span class="p">[</span><span class="n">age_feature_list</span><span class="p">]</span>
+    <span class="n">y_train</span> <span class="o">=</span> <span class="n">non_nan</span><span class="p">[</span><span class="s2">&quot;Age&quot;</span><span class="p">]</span>
+    <span class="n">model</span> <span class="o">=</span> <span class="n">RandomForestRegressor</span><span class="p">(</span><span class="n">n_estimators</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span> <span class="n">max_depth</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span>
+    <span class="n">model</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X_train</span><span class="p">,</span> <span class="n">y_train</span><span class="p">)</span>
+    <span class="n">X_test</span> <span class="o">=</span> <span class="n">dataset</span><span class="p">[</span><span class="n">dataset</span><span class="p">[</span><span class="s2">&quot;Age&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">isna</span><span class="p">()][</span><span class="n">age_feature_list</span><span class="p">]</span>
+    <span class="n">predictions</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="n">X_test</span><span class="p">)</span>
+    <span class="n">dataset</span><span class="o">.</span><span class="n">loc</span><span class="p">[(</span><span class="n">dataset</span><span class="p">[</span><span class="s2">&quot;Age&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">isna</span><span class="p">()),</span> <span class="s2">&quot;Age&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">predictions</span>
+
+    <span class="k">return</span>
+</code></pre></div></div>
+<div class="nb-markdown"><h1>Feature Selection for Model</h1>
+<p>The features i am going to use for the model are:</p>
+<div class="codehilite code-block-wrapper"><div class="code-header"><span class="code-lang">python</span><button class="icon-btn copy-btn" title="Copy code" aria-label="Copy code"><svg xmlns="http://www.w3.org/2000/svg" height="16" viewBox="0 -960 960 960" width="16" fill="currentColor"><path d="M360-240q-33 0-56.5-23.5T280-320v-480q0-33 23.5-56.5T360-880h360q33 0 56.5 23.5T800-800v480q0 33-23.5 56.5T720-240H360Zm0-80h360v-480H360v480ZM200-80q-33 0-56.5-23.5T120-160v-560h80v560h440v80H200Zm160-240v-480 480Z"/></svg></button></div><pre><span></span><code><span class="n">features</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="s2">&quot;FamilySize&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;Pclass&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;isFemale&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;Title_Targeted&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;Age&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;Ticket_Item_Targeted&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;Embarked_Targeted&quot;</span><span class="p">,</span>
+<span class="p">]</span>
+</code></pre></div>
+
+<p>These are filtered by two stage: Stage 1 is with above measures and selecting those with enough to show pattern with Survived.
+Stage 2 is with checking the effect on CV score if the feature was present or not. The CV score is calculated with base <code>RandomForestClassifier</code> meaning with default parameters.</p>
+<p>For example:</p>
+<div class="codehilite code-block-wrapper"><div class="code-header"><button class="icon-btn copy-btn" title="Copy code" aria-label="Copy code"><svg xmlns="http://www.w3.org/2000/svg" height="16" viewBox="0 -960 960 960" width="16" fill="currentColor"><path d="M360-240q-33 0-56.5-23.5T280-320v-480q0-33 23.5-56.5T360-880h360q33 0 56.5 23.5T800-800v480q0 33-23.5 56.5T720-240H360Zm0-80h360v-480H360v480ZM200-80q-33 0-56.5-23.5T120-160v-560h80v560h440v80H200Zm160-240v-480 480Z"/></svg></button></div><pre><span></span><code><span class="n">another_features</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="s2">&quot;Pclass&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;isFemale&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;Title_Coded&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;Embarked_Coded&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;Fare&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;isAlone&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;FamilySize&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;Ticket_Num&quot;</span>
+<span class="p">]</span>
+
+<span class="n">another_X_dataset</span> <span class="o">=</span> <span class="n">dataset</span><span class="p">[</span><span class="n">another_features</span><span class="p">]</span>
+<span class="n">another_Y_dataset</span> <span class="o">=</span> <span class="n">dataset</span><span class="p">[</span><span class="s2">&quot;Survived&quot;</span><span class="p">]</span>
+
+<span class="n">another_model</span> <span class="o">=</span> <span class="n">RandomForestClassifier</span><span class="p">(</span><span class="n">random_state</span><span class="o">=</span><span class="mi">42</span><span class="p">)</span>
+
+<span class="n">cv_results</span> <span class="o">=</span> <span class="n">cross_val_score</span><span class="p">(</span><span class="n">another_model</span><span class="p">,</span> <span class="n">another_X_dataset</span><span class="p">,</span> <span class="n">another_Y_dataset</span><span class="p">,</span> <span class="n">n_jobs</span><span class="o">=-</span><span class="mi">1</span><span class="p">)</span>
+</code></pre></div>
+
+<p>and again checking the <code>cv_results</code> by removing <code>Ticket_Num</code> from the feature list. If cv result decrease then that feature is selected for model.</p>
+<p>I know this method only focuses on one feature, but there are also features with combine with other feature to provide more information like Age and Pclass as shown in this <a href="https://towardsdatascience.com/predicting-the-survival-of-titanic-passengers-30870ccc7e8">article</a>.</p>
+<p>So i use above method similarly and use both feature at same time to get the score. Now coming to selected features:</p>
+<p><code>FamilySize</code> is feature derived from adding value of <code>Parch</code> and <code>SibSp</code>. It contributed alot to decision tree and also gave higher mutual info score compared to individuals. Also got the idea of this feature from above article.</p>
+<p><code>isFemale</code> is just integer coded of <code>Sex</code> feature of dataset. <code>isFemale</code> and <code>Pclass</code> had highest MI(mutual info) score compared to other categorical variable and it also improved the cv score thus being selected.</p>
+<p><code>Age</code> feature also contributed to decision tree and i selected it based on above measure and improvements in cv score. This feature also combines with other feature to give great info as shown in the article above.</p>
+<p>Before continuing forward, as you can see that rest of the features have name with Targeted as ending. This is because these features are categorical variable and i used target encoding to encode them to use for randomforest classifer as random forest only accepts numerical variable. I could have used simple integer encoding, but it worsen the score and it kind of make sense as we are destroying the information that the variables are categorical.</p>
+<p>For example:</p>
+<p>If I have a categorical variable with 4 level (meaning having 4 different value), Red: 0, Green: 1, Yellow: 2, Blue: 3<br />
+If i use decision tree to split it, then if split occurs at 1.5, then it means one side has colours Red Green and other side Yellow Blue.</p>
+<p>This purely treats categorical as numerical, whereas it should have splitted like it choose value == Green. Thus one node from splitting branch represents colour green as splitted and other side represents rest of the colour. As kind of like choosing True or False as branch splitting condition as shown in this <a href="https://youtu.be/_L39rN6gz7Y?feature=shared">video</a>.</p>
+<p>This also means that integer encoding for categorical variable having level less than or equal to 3 won't make any difference, because for example: Categorical variable with 3 level Red: 0, Green: 1 and Blue: 2. If it splitted at 0.5, then it can also be inferred as choosing Red, as value less than 0.5 is Red and rest are other colour on other side. Same can be said for any other split.</p>
+<p>Thus above Embarked can also be encoded with integer but just for sake of consistency i choosed to having target encoding for every other categorical variable having more than 2 level.</p>
+<p>Coming Back,</p>
+<p><code>Title_Targeted</code> feature is just Title that i got from <code>Name</code> feature and encoded it with target encoding. It contributed alot to decision tree as can be seen from <code>feature_importances_</code> and also passed above two criteria.</p>
+<p>I got <code>Ticket_Item_Targeted</code> feature from this <a href="https://www.kaggle.com/code/gusthema/titanic-competition-w-tensorflow-decision-forests">kaggle notebook</a>. It is just the alphabet at start of numbers in <code>Ticket</code> feature. I used it and saw that it improved the score thus selected it.</p>
+<p><code>Embarked_Targeted</code> itself didn't passed the first criteria as MI score was very low. But using it seems to improve the model score. As also shown in the article, it combines with other feature <code>isFemale</code> and improves the score.</p></div>
+<div class="nb-code"><div class="codehilite code-block-wrapper"><div class="code-header"><span class="code-lang">python</span><button class="icon-btn copy-btn" title="Copy code" aria-label="Copy code"><svg xmlns="http://www.w3.org/2000/svg" height="16" viewBox="0 -960 960 960" width="16" fill="currentColor"><path d="M360-240q-33 0-56.5-23.5T280-320v-480q0-33 23.5-56.5T360-880h360q33 0 56.5 23.5T800-800v480q0 33-23.5 56.5T720-240H360Zm0-80h360v-480H360v480ZM200-80q-33 0-56.5-23.5T120-160v-560h80v560h440v80H200Zm160-240v-480 480Z"/></svg></button></div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">preprocess</span><span class="p">(</span><span class="n">dataset</span><span class="p">):</span>
+    <span class="c1"># first filling the missing values</span>
+    <span class="n">fill_missing_values</span><span class="p">(</span><span class="n">dataset</span><span class="p">)</span>
+
+    <span class="c1"># creating new features</span>
+    <span class="n">dataset</span><span class="p">[</span><span class="s2">&quot;isFemale&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">dataset</span><span class="p">[</span><span class="s2">&quot;Sex&quot;</span><span class="p">]</span> <span class="o">==</span> <span class="s2">&quot;female&quot;</span><span class="p">)</span> <span class="o">*</span> <span class="mi">1</span>
+    <span class="n">dataset</span><span class="p">[</span><span class="s2">&quot;Title&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">dataset</span><span class="p">[</span><span class="s2">&quot;Name&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">extract</span><span class="p">(</span><span class="sa">r</span><span class="s2">&quot; ([A-Za-z]+)\.&quot;</span><span class="p">,</span> <span class="n">expand</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="c1"># replacing same meaning title</span>
+    <span class="n">dataset</span><span class="p">[</span><span class="s2">&quot;Title&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">dataset</span><span class="p">[</span><span class="s2">&quot;Title&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s1">&#39;Mlle&#39;</span><span class="p">,</span> <span class="s1">&#39;Miss&#39;</span><span class="p">)</span>
+    <span class="n">dataset</span><span class="p">[</span><span class="s2">&quot;Title&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">dataset</span><span class="p">[</span><span class="s2">&quot;Title&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s1">&#39;Mme&#39;</span><span class="p">,</span> <span class="s1">&#39;Mrs&#39;</span><span class="p">)</span>
+    <span class="n">dataset</span><span class="p">[</span><span class="s2">&quot;FamilySize&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">dataset</span><span class="p">[</span><span class="s2">&quot;SibSp&quot;</span><span class="p">]</span> <span class="o">+</span> <span class="n">dataset</span><span class="p">[</span><span class="s2">&quot;Parch&quot;</span><span class="p">]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">item_ticket</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
+        <span class="n">val</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">&quot; &quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">val</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">val</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span>
+
+    <span class="n">dataset</span><span class="p">[</span><span class="s2">&quot;Ticket_Item&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">dataset</span><span class="p">[</span><span class="s2">&quot;Ticket&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">apply</span><span class="p">(</span><span class="n">item_ticket</span><span class="p">)</span>
+    <span class="n">dataset</span><span class="p">[</span><span class="s2">&quot;Ticket_Item&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">dataset</span><span class="p">[</span><span class="s2">&quot;Ticket_Item&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">fillna</span><span class="p">(</span><span class="s2">&quot;None&quot;</span><span class="p">)</span>
+
+    <span class="k">return</span>
+</code></pre></div></div>
+<div class="nb-code"><div class="codehilite code-block-wrapper"><div class="code-header"><span class="code-lang">python</span><button class="icon-btn copy-btn" title="Copy code" aria-label="Copy code"><svg xmlns="http://www.w3.org/2000/svg" height="16" viewBox="0 -960 960 960" width="16" fill="currentColor"><path d="M360-240q-33 0-56.5-23.5T280-320v-480q0-33 23.5-56.5T360-880h360q33 0 56.5 23.5T800-800v480q0 33-23.5 56.5T720-240H360Zm0-80h360v-480H360v480ZM200-80q-33 0-56.5-23.5T120-160v-560h80v560h440v80H200Zm160-240v-480 480Z"/></svg></button></div><pre><span></span><code><span class="n">preprocess</span><span class="p">(</span><span class="n">train_data</span><span class="p">)</span>
+<span class="n">preprocess</span><span class="p">(</span><span class="n">test_data</span><span class="p">)</span>
+</code></pre></div></div>
+<div class="nb-code"><div class="codehilite code-block-wrapper"><div class="code-header"><span class="code-lang">python</span><button class="icon-btn copy-btn" title="Copy code" aria-label="Copy code"><svg xmlns="http://www.w3.org/2000/svg" height="16" viewBox="0 -960 960 960" width="16" fill="currentColor"><path d="M360-240q-33 0-56.5-23.5T280-320v-480q0-33 23.5-56.5T360-880h360q33 0 56.5 23.5T800-800v480q0 33-23.5 56.5T720-240H360Zm0-80h360v-480H360v480ZM200-80q-33 0-56.5-23.5T120-160v-560h80v560h440v80H200Zm160-240v-480 480Z"/></svg></button></div><pre><span></span><code><span class="c1"># Now encoding those categorical variables</span>
+
+<span class="n">encoding_features</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;Title&quot;</span><span class="p">,</span> <span class="s2">&quot;Ticket_Item&quot;</span><span class="p">,</span> <span class="s2">&quot;Embarked&quot;</span><span class="p">]</span>
+
+<span class="n">te_model</span> <span class="o">=</span> <span class="n">TargetEncoder</span><span class="p">(</span><span class="n">cols</span><span class="o">=</span><span class="n">encoding_features</span><span class="p">)</span>
+<span class="n">train_transformed</span> <span class="o">=</span> <span class="n">te_model</span><span class="o">.</span><span class="n">fit_transform</span><span class="p">(</span><span class="n">train_data</span><span class="p">[</span><span class="n">encoding_features</span><span class="p">],</span> <span class="n">train_data</span><span class="p">[</span><span class="s2">&quot;Survived&quot;</span><span class="p">])</span>
+
+<span class="n">train_data</span><span class="p">[</span><span class="s2">&quot;Title_Targeted&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">train_transformed</span><span class="p">[</span><span class="s2">&quot;Title&quot;</span><span class="p">]</span>
+<span class="n">train_data</span><span class="p">[</span><span class="s2">&quot;Ticket_Item_Targeted&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">train_transformed</span><span class="p">[</span><span class="s2">&quot;Ticket_Item&quot;</span><span class="p">]</span>
+<span class="n">train_data</span><span class="p">[</span><span class="s2">&quot;Embarked_Targeted&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">train_transformed</span><span class="p">[</span><span class="s2">&quot;Embarked&quot;</span><span class="p">]</span>
+
+<span class="c1"># encoding those of test data</span>
+<span class="n">test_transformed</span> <span class="o">=</span> <span class="n">te_model</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">test_data</span><span class="p">[</span><span class="n">encoding_features</span><span class="p">])</span>
+
+<span class="n">test_data</span><span class="p">[</span><span class="s2">&quot;Title_Targeted&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">test_transformed</span><span class="p">[</span><span class="s2">&quot;Title&quot;</span><span class="p">]</span>
+<span class="n">test_data</span><span class="p">[</span><span class="s2">&quot;Ticket_Item_Targeted&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">test_transformed</span><span class="p">[</span><span class="s2">&quot;Ticket_Item&quot;</span><span class="p">]</span>
+<span class="n">test_data</span><span class="p">[</span><span class="s2">&quot;Embarked_Targeted&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">test_transformed</span><span class="p">[</span><span class="s2">&quot;Embarked&quot;</span><span class="p">]</span>
+</code></pre></div></div>
+<div class="nb-code"><div class="codehilite code-block-wrapper"><div class="code-header"><span class="code-lang">python</span><button class="icon-btn copy-btn" title="Copy code" aria-label="Copy code"><svg xmlns="http://www.w3.org/2000/svg" height="16" viewBox="0 -960 960 960" width="16" fill="currentColor"><path d="M360-240q-33 0-56.5-23.5T280-320v-480q0-33 23.5-56.5T360-880h360q33 0 56.5 23.5T800-800v480q0 33-23.5 56.5T720-240H360Zm0-80h360v-480H360v480ZM200-80q-33 0-56.5-23.5T120-160v-560h80v560h440v80H200Zm160-240v-480 480Z"/></svg></button></div><pre><span></span><code><span class="c1"># now training the model</span>
+
+<span class="n">features</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="s2">&quot;FamilySize&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;Pclass&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;isFemale&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;Title_Targeted&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;Age&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;Ticket_Item_Targeted&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;Embarked_Targeted&quot;</span><span class="p">,</span>
+<span class="p">]</span>
+
+<span class="n">X_train</span> <span class="o">=</span> <span class="n">train_data</span><span class="p">[</span><span class="n">features</span><span class="p">]</span>
+<span class="n">y_train</span> <span class="o">=</span> <span class="n">train_data</span><span class="p">[</span><span class="s2">&quot;Survived&quot;</span><span class="p">]</span>
+
+<span class="n">test_input</span> <span class="o">=</span> <span class="n">test_data</span><span class="p">[</span><span class="n">features</span><span class="p">]</span>
+</code></pre></div></div>
+<div class="nb-markdown"><p>Now i can just train the model like this:</p>
+<div class="codehilite code-block-wrapper"><div class="code-header"><span class="code-lang">python</span><button class="icon-btn copy-btn" title="Copy code" aria-label="Copy code"><svg xmlns="http://www.w3.org/2000/svg" height="16" viewBox="0 -960 960 960" width="16" fill="currentColor"><path d="M360-240q-33 0-56.5-23.5T280-320v-480q0-33 23.5-56.5T360-880h360q33 0 56.5 23.5T800-800v480q0 33-23.5 56.5T720-240H360Zm0-80h360v-480H360v480ZM200-80q-33 0-56.5-23.5T120-160v-560h80v560h440v80H200Zm160-240v-480 480Z"/></svg></button></div><pre><span></span><code><span class="n">model</span> <span class="o">=</span> <span class="n">RandomForestClassifier</span><span class="p">(</span>
+    <span class="n">random_state</span><span class="o">=</span><span class="mi">42</span><span class="p">,</span>
+    <span class="n">n_estimators</span><span class="o">=</span><span class="mi">200</span><span class="p">,</span>
+    <span class="n">min_samples_split</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span>
+    <span class="n">max_features</span><span class="o">=</span><span class="s1">&#39;sqrt&#39;</span><span class="p">,</span>
+    <span class="n">max_depth</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="n">model</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X_dataset</span><span class="p">,</span> <span class="n">Y_dataset</span><span class="p">)</span>
+</code></pre></div>
+
+<p>But here, i choose those parameter out of nowwhere and thus i don't think these parameter are optimal for our random forest. Thus to solve this issue, why don't we iterate over all possible combination of parameter and choose the one which gives best CV score. <code>GridSearchCV</code> does the above thing.</p></div>
+<div class="nb-code has-outputs"><div class="codehilite code-block-wrapper"><div class="code-header"><span class="code-lang">python</span><button class="icon-btn copy-btn" title="Copy code" aria-label="Copy code"><svg xmlns="http://www.w3.org/2000/svg" height="16" viewBox="0 -960 960 960" width="16" fill="currentColor"><path d="M360-240q-33 0-56.5-23.5T280-320v-480q0-33 23.5-56.5T360-880h360q33 0 56.5 23.5T800-800v480q0 33-23.5 56.5T720-240H360Zm0-80h360v-480H360v480ZM200-80q-33 0-56.5-23.5T120-160v-560h80v560h440v80H200Zm160-240v-480 480Z"/></svg></button></div><pre><span></span><code><span class="n">param_grid</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s1">&#39;n_estimators&#39;</span><span class="p">:</span> <span class="p">[</span><span class="mi">100</span><span class="p">,</span> <span class="mi">200</span><span class="p">,</span> <span class="mi">300</span><span class="p">,</span> <span class="mi">400</span><span class="p">],</span>
+    <span class="s1">&#39;max_features&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;sqrt&#39;</span><span class="p">,</span> <span class="s1">&#39;log2&#39;</span><span class="p">],</span>
+    <span class="s1">&#39;max_depth&#39;</span><span class="p">:</span> <span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="mi">5</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="mi">20</span><span class="p">],</span>
+    <span class="s1">&#39;min_samples_split&#39;</span><span class="p">:</span> <span class="p">[</span><span class="mi">2</span><span class="p">,</span> <span class="mi">5</span><span class="p">,</span> <span class="mi">10</span><span class="p">],</span>
+    <span class="s1">&#39;min_samples_leaf&#39;</span><span class="p">:</span> <span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">4</span><span class="p">],</span>
+<span class="p">}</span>
+
+<span class="n">rf</span> <span class="o">=</span> <span class="n">RandomForestClassifier</span><span class="p">(</span><span class="n">random_state</span><span class="o">=</span><span class="mi">42</span><span class="p">)</span>
+
+<span class="n">random_search</span> <span class="o">=</span> <span class="n">GridSearchCV</span><span class="p">(</span><span class="n">rf</span><span class="p">,</span> <span class="n">param_grid</span><span class="p">,</span> <span class="n">cv</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">verbose</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">n_jobs</span><span class="o">=-</span><span class="mi">1</span><span class="p">)</span>
+
+<span class="n">random_search</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X_train</span><span class="p">,</span> <span class="n">y_train</span><span class="p">)</span>
+</code></pre></div></div>
+<div class="nb-outputs">
+<pre class="nb-stream">Fitting 3 folds for each of 288 candidates, totalling 864 fits
+</pre>
+<div class="nb-html"><style>#sk-container-id-1 {color: black;background-color: white;}#sk-container-id-1 pre{padding: 0;}#sk-container-id-1 div.sk-toggleable {background-color: white;}#sk-container-id-1 label.sk-toggleable__label {cursor: pointer;display: block;width: 100%;margin-bottom: 0;padding: 0.3em;box-sizing: border-box;text-align: center;}#sk-container-id-1 label.sk-toggleable__label-arrow:before {content: "▸";float: left;margin-right: 0.25em;color: #696969;}#sk-container-id-1 label.sk-toggleable__label-arrow:hover:before {color: black;}#sk-container-id-1 div.sk-estimator:hover label.sk-toggleable__label-arrow:before {color: black;}#sk-container-id-1 div.sk-toggleable__content {max-height: 0;max-width: 0;overflow: hidden;text-align: left;background-color: #f0f8ff;}#sk-container-id-1 div.sk-toggleable__content pre {margin: 0.2em;color: black;border-radius: 0.25em;background-color: #f0f8ff;}#sk-container-id-1 input.sk-toggleable__control:checked~div.sk-toggleable__content {max-height: 200px;max-width: 100%;overflow: auto;}#sk-container-id-1 input.sk-toggleable__control:checked~label.sk-toggleable__label-arrow:before {content: "▾";}#sk-container-id-1 div.sk-estimator input.sk-toggleable__control:checked~label.sk-toggleable__label {background-color: #d4ebff;}#sk-container-id-1 div.sk-label input.sk-toggleable__control:checked~label.sk-toggleable__label {background-color: #d4ebff;}#sk-container-id-1 input.sk-hidden--visually {border: 0;clip: rect(1px 1px 1px 1px);clip: rect(1px, 1px, 1px, 1px);height: 1px;margin: -1px;overflow: hidden;padding: 0;position: absolute;width: 1px;}#sk-container-id-1 div.sk-estimator {font-family: monospace;background-color: #f0f8ff;border: 1px dotted black;border-radius: 0.25em;box-sizing: border-box;margin-bottom: 0.5em;}#sk-container-id-1 div.sk-estimator:hover {background-color: #d4ebff;}#sk-container-id-1 div.sk-parallel-item::after {content: "";width: 100%;border-bottom: 1px solid gray;flex-grow: 1;}#sk-container-id-1 div.sk-label:hover label.sk-toggleable__label {background-color: #d4ebff;}#sk-container-id-1 div.sk-serial::before {content: "";position: absolute;border-left: 1px solid gray;box-sizing: border-box;top: 0;bottom: 0;left: 50%;z-index: 0;}#sk-container-id-1 div.sk-serial {display: flex;flex-direction: column;align-items: center;background-color: white;padding-right: 0.2em;padding-left: 0.2em;position: relative;}#sk-container-id-1 div.sk-item {position: relative;z-index: 1;}#sk-container-id-1 div.sk-parallel {display: flex;align-items: stretch;justify-content: center;background-color: white;position: relative;}#sk-container-id-1 div.sk-item::before, #sk-container-id-1 div.sk-parallel-item::before {content: "";position: absolute;border-left: 1px solid gray;box-sizing: border-box;top: 0;bottom: 0;left: 50%;z-index: -1;}#sk-container-id-1 div.sk-parallel-item {display: flex;flex-direction: column;z-index: 1;position: relative;background-color: white;}#sk-container-id-1 div.sk-parallel-item:first-child::after {align-self: flex-end;width: 50%;}#sk-container-id-1 div.sk-parallel-item:last-child::after {align-self: flex-start;width: 50%;}#sk-container-id-1 div.sk-parallel-item:only-child::after {width: 0;}#sk-container-id-1 div.sk-dashed-wrapped {border: 1px dashed gray;margin: 0 0.4em 0.5em 0.4em;box-sizing: border-box;padding-bottom: 0.4em;background-color: white;}#sk-container-id-1 div.sk-label label {font-family: monospace;font-weight: bold;display: inline-block;line-height: 1.2em;}#sk-container-id-1 div.sk-label-container {text-align: center;}#sk-container-id-1 div.sk-container {/* jupyter's `normalize.less` sets `[hidden] { display: none; }` but bootstrap.min.css set `[hidden] { display: none !important; }` so we also need the `!important` here to be able to override the default hidden behavior on the sphinx rendered scikit-learn.org. See: https://github.com/scikit-learn/scikit-learn/issues/21755 */display: inline-block !important;position: relative;}#sk-container-id-1 div.sk-text-repr-fallback {display: none;}</style><div id="sk-container-id-1" class="sk-top-container"><div class="sk-text-repr-fallback"><pre>GridSearchCV(cv=3, estimator=RandomForestClassifier(random_state=42), n_jobs=-1,
+             param_grid={&#x27;max_depth&#x27;: [None, 5, 10, 20],
+                         &#x27;max_features&#x27;: [&#x27;sqrt&#x27;, &#x27;log2&#x27;],
+                         &#x27;min_samples_leaf&#x27;: [1, 2, 4],
+                         &#x27;min_samples_split&#x27;: [2, 5, 10],
+                         &#x27;n_estimators&#x27;: [100, 200, 300, 400]},
+             verbose=1)</pre><b>In a Jupyter environment, please rerun this cell to show the HTML representation or trust the notebook. <br />On GitHub, the HTML representation is unable to render, please try loading this page with nbviewer.org.</b></div><div class="sk-container" hidden><div class="sk-item sk-dashed-wrapped"><div class="sk-label-container"><div class="sk-label sk-toggleable"><input class="sk-toggleable__control sk-hidden--visually" id="sk-estimator-id-1" type="checkbox" ><label for="sk-estimator-id-1" class="sk-toggleable__label sk-toggleable__label-arrow">GridSearchCV</label><div class="sk-toggleable__content"><pre>GridSearchCV(cv=3, estimator=RandomForestClassifier(random_state=42), n_jobs=-1,
+             param_grid={&#x27;max_depth&#x27;: [None, 5, 10, 20],
+                         &#x27;max_features&#x27;: [&#x27;sqrt&#x27;, &#x27;log2&#x27;],
+                         &#x27;min_samples_leaf&#x27;: [1, 2, 4],
+                         &#x27;min_samples_split&#x27;: [2, 5, 10],
+                         &#x27;n_estimators&#x27;: [100, 200, 300, 400]},
+             verbose=1)</pre></div></div></div><div class="sk-parallel"><div class="sk-parallel-item"><div class="sk-item"><div class="sk-label-container"><div class="sk-label sk-toggleable"><input class="sk-toggleable__control sk-hidden--visually" id="sk-estimator-id-2" type="checkbox" ><label for="sk-estimator-id-2" class="sk-toggleable__label sk-toggleable__label-arrow">estimator: RandomForestClassifier</label><div class="sk-toggleable__content"><pre>RandomForestClassifier(random_state=42)</pre></div></div></div><div class="sk-serial"><div class="sk-item"><div class="sk-estimator sk-toggleable"><input class="sk-toggleable__control sk-hidden--visually" id="sk-estimator-id-3" type="checkbox" ><label for="sk-estimator-id-3" class="sk-toggleable__label sk-toggleable__label-arrow">RandomForestClassifier</label><div class="sk-toggleable__content"><pre>RandomForestClassifier(random_state=42)</pre></div></div></div></div></div></div></div></div></div></div></div>
+</div>
+<div class="nb-code has-outputs"><div class="codehilite code-block-wrapper"><div class="code-header"><span class="code-lang">python</span><button class="icon-btn copy-btn" title="Copy code" aria-label="Copy code"><svg xmlns="http://www.w3.org/2000/svg" height="16" viewBox="0 -960 960 960" width="16" fill="currentColor"><path d="M360-240q-33 0-56.5-23.5T280-320v-480q0-33 23.5-56.5T360-880h360q33 0 56.5 23.5T800-800v480q0 33-23.5 56.5T720-240H360Zm0-80h360v-480H360v480ZM200-80q-33 0-56.5-23.5T120-160v-560h80v560h440v80H200Zm160-240v-480 480Z"/></svg></button></div><pre><span></span><code><span class="c1"># This will give us best params</span>
+
+<span class="n">random_search</span><span class="o">.</span><span class="n">best_params_</span>
+<span class="c1"># and we can also see the cv score `random_search.best_score_`</span>
+</code></pre></div></div>
+<div class="nb-outputs">
+<pre class="nb-plain">{&#x27;max_depth&#x27;: 5,
+ &#x27;max_features&#x27;: &#x27;sqrt&#x27;,
+ &#x27;min_samples_leaf&#x27;: 2,
+ &#x27;min_samples_split&#x27;: 2,
+ &#x27;n_estimators&#x27;: 400}</pre>
+</div>
+<div class="nb-markdown"><p>Now with above parameters we can retrain the model, but there is no need as <code>random_search</code> object already has that trained model, we can just use that.</p>
+<p>One thing i want to note that for myself, <code>GridSearchCV</code> doesnt do anything more than just checking the cv score for all possible combination of parameters and trains the model with the best paramter. Previously i got confused about why simple training with best parameters gave different cv score when calculated separately than the best estimator that random search has. But i was wrong here, as i didn't mention random state 42 while training the model separately and thus got a little different result.</p></div>
+<div class="nb-code has-outputs"><div class="codehilite code-block-wrapper"><div class="code-header"><span class="code-lang">python</span><button class="icon-btn copy-btn" title="Copy code" aria-label="Copy code"><svg xmlns="http://www.w3.org/2000/svg" height="16" viewBox="0 -960 960 960" width="16" fill="currentColor"><path d="M360-240q-33 0-56.5-23.5T280-320v-480q0-33 23.5-56.5T360-880h360q33 0 56.5 23.5T800-800v480q0 33-23.5 56.5T720-240H360Zm0-80h360v-480H360v480ZM200-80q-33 0-56.5-23.5T120-160v-560h80v560h440v80H200Zm160-240v-480 480Z"/></svg></button></div><pre><span></span><code><span class="n">model</span> <span class="o">=</span> <span class="n">random_search</span><span class="o">.</span><span class="n">best_estimator_</span>
+
+<span class="c1"># predictions from model</span>
+<span class="n">predictions</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="n">test_input</span><span class="p">)</span>
+
+<span class="n">output</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span><span class="s1">&#39;PassengerId&#39;</span><span class="p">:</span> <span class="n">test_data</span><span class="o">.</span><span class="n">PassengerId</span><span class="p">,</span> <span class="s1">&#39;Survived&#39;</span><span class="p">:</span> <span class="n">predictions</span><span class="p">})</span>
+<span class="n">output</span><span class="o">.</span><span class="n">to_csv</span><span class="p">(</span><span class="s1">&#39;submission.csv&#39;</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Your submission was successfully saved!&quot;</span><span class="p">)</span>
+</code></pre></div></div>
+<div class="nb-outputs">
+<pre class="nb-stream">Your submission was successfully saved!
+</pre>
+</div>
+<div class="nb-code has-outputs"><div class="codehilite code-block-wrapper"><div class="code-header"><span class="code-lang">python</span><button class="icon-btn copy-btn" title="Copy code" aria-label="Copy code"><svg xmlns="http://www.w3.org/2000/svg" height="16" viewBox="0 -960 960 960" width="16" fill="currentColor"><path d="M360-240q-33 0-56.5-23.5T280-320v-480q0-33 23.5-56.5T360-880h360q33 0 56.5 23.5T800-800v480q0 33-23.5 56.5T720-240H360Zm0-80h360v-480H360v480ZM200-80q-33 0-56.5-23.5T120-160v-560h80v560h440v80H200Zm160-240v-480 480Z"/></svg></button></div><pre><span></span><code><span class="c1"># let&#39;s check the feature importance</span>
+
+<span class="n">feature_importance</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span>
+    <span class="s2">&quot;Feature&quot;</span><span class="p">:</span> <span class="n">features</span><span class="p">,</span>
+    <span class="s2">&quot;Importance&quot;</span><span class="p">:</span> <span class="n">model</span><span class="o">.</span><span class="n">feature_importances_</span><span class="p">,</span>
+<span class="p">})</span><span class="o">.</span><span class="n">sort_values</span><span class="p">(</span><span class="n">by</span><span class="o">=</span><span class="s2">&quot;Importance&quot;</span><span class="p">,</span> <span class="n">ascending</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+
+<span class="nb">print</span><span class="p">(</span><span class="n">feature_importance</span><span class="p">)</span>
+</code></pre></div></div>
+<div class="nb-outputs">
+<pre class="nb-stream">                Feature  Importance
+3        Title_Targeted    0.332443
+2              isFemale    0.270475
+1                Pclass    0.145592
+0            FamilySize    0.085228
+4                   Age    0.077471
+5  Ticket_Item_Targeted    0.064283
+6     Embarked_Targeted    0.024507
+</pre>
+</div>
+    </div>
+
+    
+</article>
+
+    </main>
+    <script src="/static/main.js"></script>
+</body>
+</html>

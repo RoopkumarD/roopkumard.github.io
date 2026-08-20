@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+    <title>roopkumar das</title>
+    <link>https://blog.katakane.tech/</link>
+    <description>data science student at IITM, aspiring to turn data into decisions</description>
+    <atom:link href="https://blog.katakane.tech/rss.xml" rel="self" type="application/rss+xml" />
+    
+    <item>
+        <title>Offline Retail Clothing Store Data Analysis</title>
+        <link>https://blog.katakane.tech/blog/2025/05/20/retail_store_analysis/</link>
+        <description>Analyzing data from offline retail store in hopes to find alpha to generate more revenue</description>
+        <pubDate>Tue, 20 May 2025 22:50:00 +0530</pubDate>
+        <guid>https://blog.katakane.tech/blog/2025/05/20/retail_store_analysis/</guid>
+    </item>
+    
+    <item>
+        <title>Online Retail Store Analysis</title>
+        <link>https://www.kaggle.com/code/roopkumardas/online-retail-store-analysis</link>
+        <description>This analysis explores an online retail store dataset, aiming to uncover key insights about customer purchasing behavior, product performance, and revenue distribution. The dataset, sourced from the UCI Machine Learning Repository, contains transactional data, including invoice details, product codes, quantities sold, prices, and customer IDs.</description>
+        <pubDate>Tue, 25 Mar 2025 03:26:00 +0530</pubDate>
+        <guid>https://www.kaggle.com/code/roopkumardas/online-retail-store-analysis</guid>
+    </item>
+    
+    <item>
+        <title>Titanic predictions with RandomForestClassifier</title>
+        <link>https://blog.katakane.tech/blog/2024/04/30/titanic-predictions-randomforestclassifier/</link>
+        <description>Simple prediction machine learning steps to get started with titanic dataset available in kaggle. Used RandomForestClassifier with classic data cleaning.</description>
+        <pubDate>Tue, 30 Apr 2024 04:27:00 +0530</pubDate>
+        <guid>https://blog.katakane.tech/blog/2024/04/30/titanic-predictions-randomforestclassifier/</guid>
+    </item>
+    
+</channel>
+</rss>
